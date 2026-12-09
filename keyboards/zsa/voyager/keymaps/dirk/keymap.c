@@ -23,15 +23,11 @@
 #define TAB_RIGHT LCTL(KC_TAB)
 
 // The macOS side expects the custom "ABC Dirk" input source (macos/ABC Dirk.bundle):
-// Apple's ABC (no dead keys) plus umlauts on Option+A/O/U and modifier glyphs on
-// Shift+Option+Y/X/C/V. Right Option, so terminals can keep left Option as Meta.
-#define MAC_UMLAUT_A RALT(KC_A)        // ä, Ä with shift or Caps Lock
-#define MAC_UMLAUT_O RALT(KC_O)        // ö
-#define MAC_UMLAUT_U RALT(KC_U)        // ü
-#define MAC_SYMBOL_CTRL  RSFT(RALT(KC_Y))  // ⌃
-#define MAC_SYMBOL_OPT   RSFT(RALT(KC_X))  // ⌥
-#define MAC_SYMBOL_CMD   RSFT(RALT(KC_C))  // ⌘
-#define MAC_SYMBOL_SHIFT RSFT(RALT(KC_V))  // ⇧
+// Apple's ABC (no dead keys) plus ä/ö/ü/ß on Option+A/O/U/S and ⌃⌥⌘⇧ on
+// Shift+Option+Y/X/C/V. Those are typed with the home-row Option keys, no layer.
+
+#define LEADER_KEY S(G(KC_F12))   // global hotkey of the Leader Key app
+#define MAC_SCREENSHOT KC_F13     // macOS has no Print Screen; F13 is bound to the screenshot tool
 
 // Define mod-tap for homerow-mods. There is a set of definitions for WIN and one for MAC
 // Both are missing the rightmost key, it is defined with HR_QUOT because it needs to do more than MT() provides
@@ -46,7 +42,7 @@
 
 // MAC homerow-mods
 #define MAC_HR_A MT(MOD_LCTL, KC_A)
-#define MAC_HR_S MT(MOD_LALT, KC_S)
+#define MAC_HR_S MT(MOD_RALT, KC_S)  // right Option, like L: Caps Word ignores RALT (AltGr) but ends on LALT, so Ö/Ü stay capital
 #define MAC_HR_D MT(MOD_LGUI, KC_D)
 #define MAC_HR_F MT(MOD_LSFT, KC_F)
 #define MAC_HR_J MT(MOD_RSFT, KC_J)
@@ -59,13 +55,11 @@
 
 static uint8_t current_layer = 0;
 static bool in_one_shot_layer_f_keys = false;
-static bool is_umlaut_layer_active = false;
 
 bool is_mac = true;  // Track the current OS mode, mac or win
 
 enum custom_keycodes {
-  TG_UML= SAFE_RANGE,
-  CU_CIRC,      // ^
+  CU_CIRC = SAFE_RANGE,  // ^
   OS_TOGGLE,    // toggles between mac and windows
   CU_TILD,      // ~ (win/mac)
   CU_HOME,      // home (win/mac)
@@ -79,16 +73,8 @@ enum custom_keycodes {
   CU_COMMA,     // , and ; for us keyboard layout
   CU_DOT,       // . and : for us keyboard layout
 
-  CU_AE,        // ä
-  CU_OE,        // ö
-  CU_UE,        // ü
-  CU_EURO,      // €
   CU_DEG,       // °
   CU_SECT,      // §
-  CU_SYM_CTRL,  // ⌃ glyph (mac only)
-  CU_SYM_OPT,   // ⌥ glyph (mac only)
-  CU_SYM_CMD,   // ⌘ glyph (mac only)
-  CU_SYM_SHIFT, // ⇧ glyph (mac only)
 
   // DRAG_SCROLL, TOGGLE_SCROLL, NAVIGATOR_INC_CPI/DEC_CPI/TURBO/AIM are now
   // provided as keycodes by the zsa/defaults community module. Declaring them
@@ -98,7 +84,6 @@ enum custom_keycodes {
   HR_QUOT,      // us KC_QUOT has ' and ". I want them the other way round... " unshifted, ' shifted. And this key is part of the homerow-mods
   CU_LCMD,      // standin for the mod KC_LGUI, but I switch the behavior for win/mac
   CU_LCTL,      // standin for the mod KC_LCTL, but I switch the behavior for win/mac
-  CU_PSCR,      // mac has no printscreen, so handle this
   // mod-tap for SYM_NUM-layer. The clean way would be to have two layers for win/mac, but this was fun to develop.
   // this is dynamic_mt, that kind of mimics MT(), mod-tap, but with flexible mods, depending on a condition.
   // THIS DOES NOT MIX WELL WITH MT-KEYS, so on a layer with only dynamic_mt this is ok, but it tends to break with real MT()
@@ -115,7 +100,6 @@ enum custom_keycodes {
 enum layers {
   BASE,
   MAC,
-  UMLAUT,
   SYM_NUM,
   MOVEMENT,
   MOUSE,
@@ -160,8 +144,7 @@ bool caps_word_press_user(uint16_t keycode) {
   case US_ODIA:   // ö from us international keyboard layout
   case US_ADIA:   // ä from us international keyboard layout
   case KC_MINS:   // -_
-  case US_SS:     // ß -> ẞ ("ABC Dirk" puts ẞ on Shift+Option+S)
-  case G_DRAG:   // "g": a tap dance keycode reaches this hook unwrapped -- QMK only
+  case G_DRAG:  // "g": a tap dance keycode reaches this hook unwrapped -- QMK only
                   // resolves mod-taps and layer-taps to their tap keycode, not TD()
     add_weak_mods(MOD_BIT(KC_LSFT));  // Apply shift to next key.
     return true;
@@ -171,7 +154,6 @@ bool caps_word_press_user(uint16_t keycode) {
   case KC_BSPC:
   case KC_DEL:
   case KC_UNDS:
-  case TG_UML:
   case KC_LEFT:   // also covers LT(MOVEMENT, KC_LEFT): QMK unwraps layer-taps to
   case KC_RIGHT:  // their tap keycode before calling this hook
     return true;
@@ -237,7 +219,7 @@ tap_dance_action_t tap_dance_actions[] = {
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   [BASE] = LAYOUT_voyager(
         KC_ESCAPE, KC_Q    , KC_W    , KC_E    , KC_R    , KC_T   ,                                                     KC_Z, KC_U    , KC_I    , KC_O    , KC_P   , KC_DEL ,
-        TG_UML   , WIN_HR_A, WIN_HR_S, WIN_HR_D, WIN_HR_F, G_DRAG ,                                                     KC_H, WIN_HR_J, WIN_HR_K, WIN_HR_L, HR_QUOT, CU_HASH,   // HR for HOME_ROW_MOD
+        LEADER_KEY, WIN_HR_A,WIN_HR_S, WIN_HR_D, WIN_HR_F, G_DRAG ,                                                     KC_H, WIN_HR_J, WIN_HR_K, WIN_HR_L, HR_QUOT, CU_HASH,   // HR for HOME_ROW_MOD
         CW_TOGG  , KC_Y    , KC_X    , KC_C    , KC_V    , KC_B   ,                                                     KC_N, KC_M    , CU_COMMA, CU_DOT  , KC_MINS, CU_PLUS,
         XXXXXXX, XXXXXXX, XXXXXXX , CU_SLASH, XXXXXXX, XXXXXXX,                                                     XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_F5  ,
                        MT(MOD_LCTL, KC_ENTER), LT(SYM_NUM, KC_TAB),                                                     LT(MOVEMENT, KC_BSPC)  , KC_SPACE
@@ -246,15 +228,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         _______, _______, _______, _______, _______, _______,                                                     _______, _______, _______, _______    , _______, _______,
         _______, MAC_HR_A, MAC_HR_S, MAC_HR_D, MAC_HR_F    , _______,                                                     _______, MAC_HR_J, MAC_HR_K, MAC_HR_L    , _______, _______,  // HR for HOME_ROW_MOD
         _______, _______, _______, _______, _______, _______,                                                     _______, _______, _______, _______, _______, _______,
-        _______, _______, _______, _______, S(G(KC_F18)), _______,                                                     _______, _______, _______, S(G(KC_F11)), S(G(KC_F12)), G(KC_R),
+        _______, _______, _______, _______, S(G(KC_F18)), _______,                                                     _______, _______, _______, S(G(KC_F11)), _______, G(KC_R),
                                     MT(MOD_LGUI, KC_ENTER) , _______,                                                     _______, _______
-  ),
-  [UMLAUT] = LAYOUT_voyager(
-        _______, KC_AT, _______, CU_EURO, _______, _______,                                                               _______, CU_UE, _______, CU_OE, _______, CU_PSCR,
-        _______, CU_AE, US_SS, _______, _______, _______,                                                               _______, _______, _______, KC_AT, _______, _______,
-        _______, CU_SYM_CTRL, CU_SYM_OPT, CU_SYM_CMD, CU_SYM_SHIFT, _______,                                               _______, _______, _______, _______, _______, _______,
-        _______, _______, _______, _______, _______, _______,                                                               _______, _______, _______, _______, _______, _______,
-                                        _______, _______,                                                              _______, _______
   ),
   [SYM_NUM] = LAYOUT_voyager(
         KC_ESCAPE, CU_DEG, CU_SECT, KC_PERC, KC_DLR , CU_CIRC,                                                          XXXXXXX, KC_7   , KC_8   , KC_9   , KC_EQL , KC_DEL,
@@ -522,12 +497,6 @@ layer_state_t layer_state_set_user(layer_state_t state) {
         rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
         rgb_matrix_sethsv_noeeprom(HSV_GOLD);
         break;
-      case UMLAUT:
-        #ifdef CONSOLE_ENABLE
-          print("layer: UMLAUT\n");
-        #endif
-        rgb_matrix_mode_noeeprom(RGB_MATRIX_CYCLE_LEFT_RIGHT);
-        break;
       default:
         #ifdef CONSOLE_ENABLE
           print("layer: DEFAULT\n");
@@ -541,18 +510,6 @@ layer_state_t layer_state_set_user(layer_state_t state) {
   return state;
 }
 
-
-// Types an umlaut. Held shift and Caps Lock pass through to the layout, which turns
-// them into the capital. Caps Word only adds its weak shift after process_record_user
-// has run, too late for this tap, so it is applied here.
-static bool tap_umlaut(uint16_t win_keycode, uint16_t mac_keycode, keyrecord_t *record) {
-  if (!record->event.pressed) {
-    return false;
-  }
-  uint16_t keycode = is_mac ? mac_keycode : win_keycode;
-  tap_code16(is_caps_word_on() ? RSFT(keycode) : keycode);
-  return false;
-}
 
 // Handles custom keycodes related to specific functionality
 static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
@@ -624,26 +581,16 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       return win_or_mac(KC_HOME, G(KC_LEFT), is_mac, !REMOVE_MODS, record); // do not remove mods
     case CU_END:
       return win_or_mac(KC_END, G(KC_RIGHT), is_mac, !REMOVE_MODS, record); // do not remove mods
-    case CU_EURO:
-      return win_or_mac(RALT(KC_5), S(A(KC_2)), is_mac, REMOVE_MODS, record);
     case CU_DEG:
       return win_or_mac(RALT(LSFT(KC_SEMICOLON)), S(A(KC_8)), is_mac, REMOVE_MODS, record);
     case CU_SECT:
       return win_or_mac(RALT(LSFT(KC_S)), KC_GRAVE, is_mac, REMOVE_MODS, record);
-    case CU_SYM_CTRL:
-      return win_or_mac(KC_NO, MAC_SYMBOL_CTRL, is_mac, REMOVE_MODS, record);
-    case CU_SYM_OPT:
-      return win_or_mac(KC_NO, MAC_SYMBOL_OPT, is_mac, REMOVE_MODS, record);
-    case CU_SYM_CMD:
-      return win_or_mac(KC_NO, MAC_SYMBOL_CMD, is_mac, REMOVE_MODS, record);
-    case CU_SYM_SHIFT:
-      return win_or_mac(KC_NO, MAC_SYMBOL_SHIFT, is_mac, REMOVE_MODS, record);
 
     case KC_ESCAPE:
-      // Esc cancels every "special input" state. Caps Word and the UMLAUT layer already
-      // end on it (caps_word_press_user's default, handle_umlaut_layer); Caps Lock is
-      // host state, so switch it off explicitly -- and then swallow the Esc, so leaving
-      // Caps Lock doesn't also close a dialog or leave an editor mode.
+      // Esc cancels Caps Word and Caps Lock. Caps Word already ends on it
+      // (caps_word_press_user's default); Caps Lock is host state, so switch it off
+      // explicitly -- and then swallow the Esc, so leaving Caps Lock doesn't also close
+      // a dialog or leave an editor mode.
       if (record->event.pressed && host_keyboard_led_state().caps_lock) {
         del_mods(mod_state);
         tap_code(KC_CAPS);
@@ -683,15 +630,18 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       }
       return true;
 
-    case CU_AE:
-      return tap_umlaut(US_ADIA, MAC_UMLAUT_A, record);
-    case CU_OE:
-      return tap_umlaut(US_ODIA, MAC_UMLAUT_O, record);
-    case CU_UE:
-      return tap_umlaut(US_UDIA, MAC_UMLAUT_U, record);
-
-    case CU_PSCR:
-      return win_or_mac(KC_PSCR, KC_F13, is_mac, REMOVE_MODS, record);
+    case KC_DEL:
+      // Shift + Option + Del = screenshot. Del is a right-hand key, so hold the left-hand
+      // Option (S) and Shift (F): same-hand J or L would settle as taps (CHORDAL_HOLD).
+      if ((mod_state & MOD_MASK_ALT) && (mod_state & MOD_MASK_SHIFT)) {
+        if (record->event.pressed) {
+          del_mods(mod_state);
+          tap_code(MAC_SCREENSHOT);
+          set_mods(mod_state);
+        }
+        return false;
+      }
+      return true;
 
     case CU_PGUP:
       return win_or_mac(KC_PGUP, G(KC_UP), is_mac, !REMOVE_MODS, record); // do not remove mods
@@ -835,22 +785,8 @@ static bool handle_one_shot_layer_for_f_keys(uint16_t keycode, keyrecord_t *reco
 }
 
 
-// Handles custom umlaut layer activation and deactivation
-static void handle_umlaut_layer(uint16_t keycode, keyrecord_t *record, bool *is_umlaut_layer_active) {
-  if (!*is_umlaut_layer_active && keycode == TG_UML && record->event.pressed) {
-    *is_umlaut_layer_active = true;
-    layer_on(UMLAUT);
-  } else if (*is_umlaut_layer_active && keycode != TG_UML && !record->event.pressed) {
-    *is_umlaut_layer_active = false;
-    layer_off(UMLAUT);
-  }
-}
-
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
   #ifdef CONSOLE_ENABLE
-    if(is_umlaut_layer_active) {
-      uprint("(Layer UMLAUT) ");
-    }
     if (in_one_shot_layer_f_keys) {
       uprint("(Layer FKEYS) ");
     }
@@ -904,9 +840,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
   if (!handle_one_shot_layer_for_f_keys(keycode, record, &in_one_shot_layer_f_keys)) {
     return false;
   }
-
-  // Handle custom umlaut layer behavior
-  handle_umlaut_layer(keycode, record, &is_umlaut_layer_active);
 
   // Handle custom keycodes
   return handle_custom_keycodes(keycode, record);
