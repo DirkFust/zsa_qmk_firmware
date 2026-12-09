@@ -22,13 +22,16 @@
 #define TAB_LEFT LCTL(LSFT(KC_TAB))
 #define TAB_RIGHT LCTL(KC_TAB)
 
-// Hotkeys the CU_SYM_* keys send on macOS. BetterTouchTool maps each one to typing
-// the matching glyph -- QMK's own Unicode input would need the "Unicode Hex Input"
-// source, which replaces US-International. Not used on Windows.
-#define MAC_SYMBOL_CTRL_HOTKEY  HYPR(KC_F16)  // ⌃
-#define MAC_SYMBOL_OPT_HOTKEY   HYPR(KC_F17)  // ⌥
-#define MAC_SYMBOL_CMD_HOTKEY   HYPR(KC_F18)  // ⌘
-#define MAC_SYMBOL_SHIFT_HOTKEY HYPR(KC_F19)  // ⇧
+// The macOS side expects the custom "ABC Dirk" input source (macos/ABC Dirk.bundle):
+// Apple's ABC (no dead keys) plus umlauts on Option+A/O/U and modifier glyphs on
+// Shift+Option+Y/X/C/V. Right Option, so terminals can keep left Option as Meta.
+#define MAC_UMLAUT_A RALT(KC_A)        // ä, Ä with shift or Caps Lock
+#define MAC_UMLAUT_O RALT(KC_O)        // ö
+#define MAC_UMLAUT_U RALT(KC_U)        // ü
+#define MAC_SYMBOL_CTRL  RSFT(RALT(KC_Y))  // ⌃
+#define MAC_SYMBOL_OPT   RSFT(RALT(KC_X))  // ⌥
+#define MAC_SYMBOL_CMD   RSFT(RALT(KC_C))  // ⌘
+#define MAC_SYMBOL_SHIFT RSFT(RALT(KC_V))  // ⇧
 
 // Define mod-tap for homerow-mods. There is a set of definitions for WIN and one for MAC
 // Both are missing the rightmost key, it is defined with HR_QUOT because it needs to do more than MT() provides
@@ -157,7 +160,8 @@ bool caps_word_press_user(uint16_t keycode) {
   case US_ODIA:   // ö from us international keyboard layout
   case US_ADIA:   // ä from us international keyboard layout
   case KC_MINS:   // -_
-  case G_DRAG:    // "g": a tap dance keycode reaches this hook unwrapped -- QMK only
+  case US_SS:     // ß -> ẞ ("ABC Dirk" puts ẞ on Shift+Option+S)
+  case G_DRAG:   // "g": a tap dance keycode reaches this hook unwrapped -- QMK only
                   // resolves mod-taps and layer-taps to their tap keycode, not TD()
     add_weak_mods(MOD_BIT(KC_LSFT));  // Apply shift to next key.
     return true;
@@ -168,7 +172,6 @@ bool caps_word_press_user(uint16_t keycode) {
   case KC_DEL:
   case KC_UNDS:
   case TG_UML:
-  case US_SS:
   case KC_LEFT:   // also covers LT(MOVEMENT, KC_LEFT): QMK unwraps layer-taps to
   case KC_RIGHT:  // their tap keycode before calling this hook
     return true;
@@ -430,18 +433,15 @@ uint32_t detect_os_callback(uint32_t trigger_time, void *cb_arg) {
  * So I build a system to handle this.
  ************************************************************************************************************************/
 
-// Custom tap handler for HR_QUOT. This is a deadkey under US international and is used to write ä, for example, as "a.
-// I want to use it as a non-dead key, so I have to tap SPACE afterwards and juggle with the SHIFT mod
+// Custom tap handler for HR_QUOT: " unshifted, ' shifted -- the reverse of US.
 void hr_quot_tap_handler(void) {
     if (get_mods() & MOD_MASK_SHIFT) {
         uint8_t saved_mods = get_mods();
         del_mods(saved_mods);
         tap_code16(KC_QUOT);
-        tap_code16(KC_SPACE);
         set_mods(saved_mods);
     } else {
         tap_code16(KC_DOUBLE_QUOTE);
-        tap_code16(KC_SPACE);
     }
 }
 
@@ -542,6 +542,18 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 }
 
 
+// Types an umlaut. Held shift and Caps Lock pass through to the layout, which turns
+// them into the capital. Caps Word only adds its weak shift after process_record_user
+// has run, too late for this tap, so it is applied here.
+static bool tap_umlaut(uint16_t win_keycode, uint16_t mac_keycode, keyrecord_t *record) {
+  if (!record->event.pressed) {
+    return false;
+  }
+  uint16_t keycode = is_mac ? mac_keycode : win_keycode;
+  tap_code16(is_caps_word_on() ? RSFT(keycode) : keycode);
+  return false;
+}
+
 // Handles custom keycodes related to specific functionality
 static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
   uint8_t mod_state = get_mods();
@@ -619,13 +631,13 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
     case CU_SECT:
       return win_or_mac(RALT(LSFT(KC_S)), KC_GRAVE, is_mac, REMOVE_MODS, record);
     case CU_SYM_CTRL:
-      return win_or_mac(KC_NO, MAC_SYMBOL_CTRL_HOTKEY, is_mac, REMOVE_MODS, record);
+      return win_or_mac(KC_NO, MAC_SYMBOL_CTRL, is_mac, REMOVE_MODS, record);
     case CU_SYM_OPT:
-      return win_or_mac(KC_NO, MAC_SYMBOL_OPT_HOTKEY, is_mac, REMOVE_MODS, record);
+      return win_or_mac(KC_NO, MAC_SYMBOL_OPT, is_mac, REMOVE_MODS, record);
     case CU_SYM_CMD:
-      return win_or_mac(KC_NO, MAC_SYMBOL_CMD_HOTKEY, is_mac, REMOVE_MODS, record);
+      return win_or_mac(KC_NO, MAC_SYMBOL_CMD, is_mac, REMOVE_MODS, record);
     case CU_SYM_SHIFT:
-      return win_or_mac(KC_NO, MAC_SYMBOL_SHIFT_HOTKEY, is_mac, REMOVE_MODS, record);
+      return win_or_mac(KC_NO, MAC_SYMBOL_SHIFT, is_mac, REMOVE_MODS, record);
 
     case KC_ESCAPE:
       // Esc cancels every "special input" state. Caps Word and the UMLAUT layer already
@@ -660,7 +672,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
         del_mods(mod_state);
         if (is_mac) {
           tap_code16(S(KC_NONUS_BACKSLASH)); // This is a macOs special- I want the tilde ~ here, normally on SHIFT(KC_GRAVE). But macOs uses it for ±
-          tap_code16(KC_SPACE);
           set_mods(mod_state);
           return false;
         } else {
@@ -673,58 +684,11 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       return true;
 
     case CU_AE:
-      if (record->event.pressed) {
-        if (is_mac) {
-          del_mods(mod_state);
-          if (mod_state & MOD_MASK_SHIFT) {
-            SEND_STRING("\"A"); // Outputs Ä
-          } else {
-            SEND_STRING("\"a"); // Outputs ä
-          }
-          set_mods(mod_state);
-          return false;
-        } else {
-          tap_code16(US_ADIA);
-          return true;
-        }
-      }
-      return true;
-
+      return tap_umlaut(US_ADIA, MAC_UMLAUT_A, record);
     case CU_OE:
-      if (record->event.pressed) {
-        if (is_mac) {
-          del_mods(mod_state);
-          if (mod_state & MOD_MASK_SHIFT) {
-            SEND_STRING("\"O"); // Outputs Ö
-          } else {
-            SEND_STRING("\"o"); // Outputs ö
-          }
-          set_mods(mod_state);
-          return false;
-        } else {
-          tap_code16(US_ODIA);
-          return true;
-        }
-      }
-      return true;
-
+      return tap_umlaut(US_ODIA, MAC_UMLAUT_O, record);
     case CU_UE:
-      if (record->event.pressed) {
-        if (is_mac) {
-          del_mods(mod_state);
-          if (mod_state & MOD_MASK_SHIFT) {
-            SEND_STRING("\"U"); // Outputs Ü
-          } else {
-            SEND_STRING("\"u"); // Outputs ü
-          }
-          set_mods(mod_state);
-          return false;
-        } else {
-          tap_code16(US_UDIA);
-          return true;
-        }
-      }
-      return true;
+      return tap_umlaut(US_UDIA, MAC_UMLAUT_U, record);
 
     case CU_PSCR:
       return win_or_mac(KC_PSCR, KC_F13, is_mac, REMOVE_MODS, record);
@@ -780,8 +744,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
           } else {
             tap_code16(KC_GRAVE); // backtick `
           }
-
-          tap_code16(KC_SPACE);
           set_mods(mod_state);
         } else {
           tap_code16(KC_HASH);
@@ -804,7 +766,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
     case CU_CIRC:
       if (record->event.pressed) {
         tap_code16(KC_CIRCUMFLEX);
-        tap_code16(KC_SPACE);
       }
       return true;
 
