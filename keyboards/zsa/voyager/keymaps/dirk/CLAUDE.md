@@ -23,7 +23,6 @@ This fork (`origin` = `github.com/DirkFust/zsa_qmk_firmware`) mirrors ZSA's repo
 | `keymap.c` | Layers, custom keycodes, `process_record_user`, layer indicator LEDs, OS detection, combos |
 | `config.h` | Tap/hold timings, combo settings, RGB matrix effect exclusions. Old `POINTING_DEVICE`/`AUTO_MOUSE` defines remain but are dormant (see Pointing device below) |
 | `rules.mk` | QMK feature toggles, additional source files |
-| `dynamic_mt.{c,h}` | OS-aware mod-tap system (see below) |
 | `tap_hold_helper.{c,h}` | Utility wrapper: `win_or_mac` (picks a Win/Mac keycode, optional mod-strip) |
 | `color_helper.c` | RGB matrix HSV/effect callbacks for `defer_exec` |
 | `rgb_matrix_user.inc` | Custom RGB matrix effects (e.g. `overwatch`) |
@@ -35,7 +34,7 @@ This fork (`origin` = `github.com/DirkFust/zsa_qmk_firmware`) mirrors ZSA's repo
 ```
 0  BASE      — Windows-oriented homerow mods (LGUI on A, LSFT on F, etc.)
 1  MAC       — Overlay swapping GUI↔CTRL for Mac homerow mods
-2  SYM_NUM   — Symbols + numpad with dynamic_mt homerow mods
+2  SYM_NUM   — Symbols + numpad with MT() homerow mods
 3  MOVEMENT  — Arrows, home/end, page up/down, OS toggle
 4  MOUSE     — Mouse buttons; CPI/drag-scroll handlers present but dormant (trackpad is a digitizer, POINTING_DEVICE off). No longer auto-activated.
 5  GAMING    — Reached via TO(GAMING) from MOVEMENT
@@ -65,18 +64,11 @@ The keymap targets the **Navigator trackpad**. The trackpad is a **DIGITIZER / W
 Three mechanisms react to `is_mac`:
 
 - **Static MT() pairs** — `WIN_HR_*` vs `MAC_HR_*` macros. The MAC layer overlays just the homerow keys, swapping which physical key holds GUI vs CTRL.
-- **`dynamic_mt` system** — for the SYM_NUM homerow, where MT() can't help because the keycode itself differs by OS. See below.
 - **`win_or_mac(...)` helper** — for custom keycodes like `CU_HOME`, `CU_DEG`, `CU_SECT`. Picks one of two keycodes based on `is_mac`; optional mod-stripping.
 
-## `dynamic_mt` (the custom mod-tap)
+## Mod-taps with a non-basic tap
 
-A mod-tap variant where the *modifier* differs between Mac and Win, while the tap action is the same. Used on the SYM_NUM homerow (`HR_EQL`, `HR_QUES`, `HR_4`, etc.).
-
-- States are declared via `DEFINE_DYNAMIC_MT_SIMPLE(kc, mac_mod, win_mod, tap_key)` or `..._CUSTOM(kc, mac_mod, win_mod, tap_func)` in `mt_states[]`.
-- `init_dynamic_mt_states()` registers them at boot.
-- `process_dynamic_mt()` is called first in `process_record_user`.
-
-**Important caveat (already in keymap.c comment):** dynamic_mt does NOT participate in `CHORDAL_HOLD` and uses a "register mod on press, suppress tap on any interruption" model — closer to hold-preferred than to QMK's `PERMISSIVE_HOLD`. It mixes badly with regular `MT()` on the same layer, which is why it's confined to SYM_NUM.
+Every home-row mod — BASE and SYM_NUM alike — is a plain QMK `MT()`, so `CHORDAL_HOLD` and `PERMISSIVE_HOLD` govern all of them. `MT()` can only tap a basic keycode, so keys whose tap needs shift (`HR_QUES` → `?`, `HR_EXLM` → `!`, `HR_LPRN` → `(`) or custom logic (`HR_QUOT`) carry a stand-in basic keycode, and `handle_mod_tap_taps` (first thing in `process_record_user`) replaces the tap when `record->tap.count > 0`. A new such key needs a `#define` and a case there.
 
 ## Other behavioral details
 
@@ -103,9 +95,9 @@ A mod-tap variant where the *modifier* differs between Mac and Win, while the ta
 
 - **Surgical edits only.** Don't reformat or reorder the LAYOUT_voyager grids. Don't rewrite whole files.
 - **Don't add features beyond what the task asks for.** The user prefers minimal diffs.
-- **Per-OS behavior** belongs in the existing dispatch points (`is_mac` branch, `win_or_mac`, or a new `dynamic_mt` entry) — don't introduce a fourth mechanism.
+- **Per-OS behavior** belongs in the existing dispatch points (`is_mac` branch or `win_or_mac`) — don't introduce another mechanism.
 - **New custom keycodes** go in the `enum custom_keycodes` block (keymap.c:76) AND get a case in `handle_custom_keycodes` (keymap.c:493). Both, or it silently no-ops.
-- **Tap dance** (`tap_dance_codes` enum + `tap_dance_actions[]`, inline in `keymap.c`) is a separate mechanism from `MT()`/`dynamic_mt`. Reach for it only when a hold must emit a non-modifier keycode (e.g. `G_DRAG` holds a mouse button).
+- **Tap dance** (`tap_dance_codes` enum + `tap_dance_actions[]`, inline in `keymap.c`) is a separate mechanism from `MT()`. Reach for it only when a hold must emit a non-modifier keycode (e.g. `G_DRAG` holds a mouse button).
 - **New combos** must be added to the `combos` enum BEFORE `COMBO_LENGTH` (the "nifty trick" auto-sizes `COMBO_LEN`).
 - **`config.h` is the right place** for QMK feature `#define`s, not `keymap.c`.
 - **Commits:** no mention of Claude/AI. Conventional commits (`fix:`, `feat:`, `refactor:`).

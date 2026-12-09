@@ -9,7 +9,6 @@
 #include "tap_hold_helper.h"
 #include "color_helper.h"
 #include "keymap_us_international.h"
-#include "dynamic_mt.h"
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
  *  You can use _______ in place for KC_TRANS (transparent)  *
@@ -81,21 +80,24 @@ enum custom_keycodes {
   // here too gives "redeclaration of enumerator" build errors, so they are gone.
 
   // THE FOLLOWING KEYS ARE USED TO ADDRESS DIFFERENCES BETWEEN WIN/MAC
-  HR_QUOT,      // us KC_QUOT has ' and ". I want them the other way round... " unshifted, ' shifted. And this key is part of the homerow-mods
   CU_LCMD,      // standin for the mod KC_LGUI, but I switch the behavior for win/mac
   CU_LCTL,      // standin for the mod KC_LCTL, but I switch the behavior for win/mac
-  // mod-tap for SYM_NUM-layer. The clean way would be to have two layers for win/mac, but this was fun to develop.
-  // this is dynamic_mt, that kind of mimics MT(), mod-tap, but with flexible mods, depending on a condition.
-  // THIS DOES NOT MIX WELL WITH MT-KEYS, so on a layer with only dynamic_mt this is ok, but it tends to break with real MT()
-  HR_EQL,       // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_QUES,      // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_EXLM,      // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_LPRN,      // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_4,         // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_5,         // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_6,         // dynamic_mt homerow mod on SYM_NUM-layer
-  HR_PAST,      // dynamic_mt homerow mod on SYM_NUM-layer
 };
+
+// Last home-row key on BASE: Ctrl on hold; on tap " unshifted and ' shifted, the reverse
+// of US (tap replaced in handle_mod_tap_taps, KC_QUOT is a stand-in).
+#define HR_QUOT MT(MOD_RCTL, KC_QUOT)
+
+// SYM_NUM home-row mods, same modifiers as the BASE home row. Taps that need shift
+// carry a stand-in basic keycode and are replaced in handle_mod_tap_taps.
+#define HR_EQL  MT(MOD_LCTL, KC_EQL)
+#define HR_EXLM MT(MOD_RALT, KC_1)     // tap: !
+#define HR_QUES MT(MOD_LGUI, KC_SLSH)  // tap: ?
+#define HR_LPRN MT(MOD_LSFT, KC_9)     // tap: (
+#define HR_4    MT(MOD_RSFT, KC_4)
+#define HR_5    MT(MOD_RGUI, KC_5)
+#define HR_6    MT(MOD_RALT, KC_6)
+#define HR_PAST MT(MOD_RCTL, KC_PAST)
 
 enum layers {
   BASE,
@@ -401,15 +403,13 @@ uint32_t detect_os_callback(uint32_t trigger_time, void *cb_arg) {
 }
 
 /************************************************************************************************************************
- *    DYNAMIC-MT                                                                                                        *
- * Mod-Tap is used to have a modifier on hold and a normal key on tap. This is the normal way for homerow-mods          *
- * I want to use the keyboard for win and mac, and some modifiers differ between the different os's, but the            *
- * mod-tap system can't change the modifier depending on some condition (like "which os am I connected to")             *
- * So I build a system to handle this.
+ *    MOD-TAPS WITH A NON-BASIC TAP                                                                                     *
+ * MT() can only tap a basic keycode. Keys whose tap needs shift (or more) carry a stand-in basic keycode and get their *
+ * tap replaced here; the hold stays QMK's own, so CHORDAL_HOLD and PERMISSIVE_HOLD apply as on every other mod-tap.    *
  ************************************************************************************************************************/
 
-// Custom tap handler for HR_QUOT: " unshifted, ' shifted -- the reverse of US.
-void hr_quot_tap_handler(void) {
+// Custom tap for HR_QUOT: " unshifted, ' shifted -- the reverse of US.
+static void hr_quot_tap(void) {
     if (get_mods() & MOD_MASK_SHIFT) {
         uint8_t saved_mods = get_mods();
         del_mods(saved_mods);
@@ -420,19 +420,36 @@ void hr_quot_tap_handler(void) {
     }
 }
 
-// Configure your dynamic mod-tap keys - explicitly list which keys are MT keys
-static dynamic_mt_state_t mt_states[] = {
-    // Argument sequence: Keycode, mac-modifer, win-modifier, tap-action/keycode
-    DEFINE_DYNAMIC_MT_CUSTOM(HR_QUOT, KC_RCTL, KC_RGUI, hr_quot_tap_handler),     // we want to do more than just type a single key
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_EQL, KC_LCTL, KC_LGUI, KC_EQL),                   // all other just have a simple keycode to tap
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_QUES, KC_LGUI, KC_LCTL, KC_QUES),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_5, KC_RGUI, KC_RCTL, KC_5),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_PAST, KC_RCTL, KC_RGUI, KC_PAST),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_EXLM, KC_LALT, KC_LALT, KC_EXLM),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_LPRN, KC_LSFT, KC_LSFT, KC_LPRN),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_4, KC_RSFT, KC_RSFT, KC_4),
-    DEFINE_DYNAMIC_MT_SIMPLE(HR_6, KC_RALT, KC_RALT, KC_6),
-};
+// Sends `tap_keycode` in place of a mod-tap's tap. Returns false when it handled the record.
+static bool replace_mod_tap_tap(uint16_t tap_keycode, keyrecord_t *record) {
+    if (record->tap.count == 0) {
+        return true;  // held: QMK applies the modifier
+    }
+    if (record->event.pressed) {
+        tap_code16(tap_keycode);
+    }
+    return false;
+}
+
+static bool handle_mod_tap_taps(uint16_t keycode, keyrecord_t *record) {
+    switch (keycode) {
+        case HR_QUES:
+            return replace_mod_tap_tap(KC_QUES, record);
+        case HR_EXLM:
+            return replace_mod_tap_tap(KC_EXLM, record);
+        case HR_LPRN:
+            return replace_mod_tap_tap(KC_LPRN, record);
+        case HR_QUOT:
+            if (record->tap.count == 0) {
+                return true;
+            }
+            if (record->event.pressed) {
+                hr_quot_tap();
+            }
+            return false;
+    }
+    return true;
+}
 
 // Every RGB call in this file uses a *_noeeprom variant on purpose. The plain
 // rgb_matrix_enable()/mode()/sethsv() mark the config dirty and rgb_task_sync()
@@ -442,7 +459,6 @@ static dynamic_mt_state_t mt_states[] = {
 void keyboard_post_init_user(void) {
   rgb_matrix_enable_noeeprom();
   rgb_matrix_mode_noeeprom(RGB_MATRIX_CYCLE_LEFT_RIGHT);
-  init_dynamic_mt_states(mt_states, ARRAY_SIZE(mt_states));
 
   defer_exec(5000, change_led_effect_heatmap_callback, NULL);
   defer_exec(500, detect_os_callback, NULL);
@@ -831,9 +847,9 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     uprintf("keycode: 0x%04X/%u, col: %2u, row: %2u, pressed: %u, time: %5u, int: %u, count: %u, active Mods: 0x%02X: \n", keycode, keycode, record->event.key.col, record->event.key.row, record->event.pressed, record->event.time, record->tap.interrupted, record->tap.count, get_mods());
   #endif
 
-  // Handle dynamic mod-tap keys
-  if (!process_dynamic_mt(keycode, record)) {
-    return false; // Key was handled by dynamic MT system
+  // Mod-taps whose tap is not a basic keycode
+  if (!handle_mod_tap_taps(keycode, record)) {
+    return false;
   }
 
   // Handle one-shot layer behavior
