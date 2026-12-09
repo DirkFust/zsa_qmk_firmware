@@ -18,8 +18,6 @@ POINTING_DEVICE_ENABLE = no
 COMBO_ENABLE = yes
 DEFERRED_EXEC_ENABLE = yes
 RGB_MATRIX_CUSTOM_USER = yes
-OS_DETECTION_ENABLE = yes
 
 
-SRC += tap_hold_helper.c
 SRC += color_helper.c

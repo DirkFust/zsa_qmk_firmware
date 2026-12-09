@@ -6,9 +6,7 @@
 #include QMK_KEYBOARD_H
 #include "print.h"
 #include "version.h"
-#include "tap_hold_helper.h"
 #include "color_helper.h"
-#include "keymap_us_international.h"
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *
  *  You can use _______ in place for KC_TRANS (transparent)  *
@@ -28,60 +26,40 @@
 #define LEADER_KEY S(G(KC_F12))   // global hotkey of the Leader Key app
 #define MAC_SCREENSHOT KC_F13     // macOS has no Print Screen; F13 is bound to the screenshot tool
 
-// Define mod-tap for homerow-mods. There is a set of definitions for WIN and one for MAC
-// Both are missing the rightmost key, it is defined with HR_QUOT because it needs to do more than MT() provides
-// WIN homerow-mods
-#define WIN_HR_A MT(MOD_LGUI, KC_A)
-#define WIN_HR_S MT(MOD_LALT, KC_S)
-#define WIN_HR_D MT(MOD_LCTL, KC_D)
-#define WIN_HR_F MT(MOD_LSFT, KC_F)
-#define WIN_HR_J MT(MOD_RSFT, KC_J)
-#define WIN_HR_K MT(MOD_RCTL, KC_K)
-#define WIN_HR_L MT(MOD_RALT, KC_L)
+// Home-row mods (macOS: Ctrl, Option, Cmd, Shift from the pinky inwards). The rightmost
+// one is HR_QUOT, defined further down because its tap needs more than MT() provides.
+#define HR_A MT(MOD_LCTL, KC_A)
+#define HR_S MT(MOD_RALT, KC_S)  // right Option, like L: Caps Word ignores RALT (AltGr) but ends on LALT, so Ö/Ü stay capital
+#define HR_D MT(MOD_LGUI, KC_D)
+#define HR_F MT(MOD_LSFT, KC_F)
+#define HR_J MT(MOD_RSFT, KC_J)
+#define HR_K MT(MOD_RGUI, KC_K)
+#define HR_L MT(MOD_RALT, KC_L)
 
-// MAC homerow-mods
-#define MAC_HR_A MT(MOD_LCTL, KC_A)
-#define MAC_HR_S MT(MOD_RALT, KC_S)  // right Option, like L: Caps Word ignores RALT (AltGr) but ends on LALT, so Ö/Ü stay capital
-#define MAC_HR_D MT(MOD_LGUI, KC_D)
-#define MAC_HR_F MT(MOD_LSFT, KC_F)
-#define MAC_HR_J MT(MOD_RSFT, KC_J)
-#define MAC_HR_K MT(MOD_RGUI, KC_K)
-#define MAC_HR_L MT(MOD_RALT, KC_L)
-
-
-// define for nicer name
-#define REMOVE_MODS true // remove (and reset) mods before tapping the given key for win/mac? For movement keys (especially 'home' and 'end') I want to be able to press shift to select text.
+// macOS spellings of keys and characters. The § key and the backtick key are swapped
+// because macOS treats the Voyager as an ISO keyboard.
+#define CU_HOME   G(KC_LEFT)
+#define CU_END    G(KC_RIGHT)
+#define CU_PGUP   G(KC_UP)
+#define CU_PGDOWN G(KC_DOWN)
+#define CU_TILD   S(KC_NONUS_BACKSLASH)  // ~
+#define CU_DEG    S(A(KC_8))             // °
+#define CU_SECT   KC_GRAVE               // §
+#define CU_CIRC   KC_CIRCUMFLEX          // ^
 
 static uint8_t current_layer = 0;
 static bool in_one_shot_layer_f_keys = false;
 
-bool is_mac = true;  // Track the current OS mode, mac or win
-
 enum custom_keycodes {
-  CU_CIRC = SAFE_RANGE,  // ^
-  OS_TOGGLE,    // toggles between mac and windows
-  CU_TILD,      // ~ (win/mac)
-  CU_HOME,      // home (win/mac)
-  CU_END,       // end (win/mac)
-  CU_PGUP,      // page up (win/mac)
-  CU_PGDOWN,    // page down (win/mac)
-
-  CU_HASH,      // # and ` for us keyboard layout
+  CU_HASH = SAFE_RANGE,  // # and ` for us keyboard layout
   CU_PLUS,      // + and * for us keyboard layout
   CU_SLASH,     // / and backslash for us keyboard layout
   CU_COMMA,     // , and ; for us keyboard layout
   CU_DOT,       // . and : for us keyboard layout
 
-  CU_DEG,       // °
-  CU_SECT,      // §
-
   // DRAG_SCROLL, TOGGLE_SCROLL, NAVIGATOR_INC_CPI/DEC_CPI/TURBO/AIM are now
   // provided as keycodes by the zsa/defaults community module. Declaring them
   // here too gives "redeclaration of enumerator" build errors, so they are gone.
-
-  // THE FOLLOWING KEYS ARE USED TO ADDRESS DIFFERENCES BETWEEN WIN/MAC
-  CU_LCMD,      // standin for the mod KC_LGUI, but I switch the behavior for win/mac
-  CU_LCTL,      // standin for the mod KC_LCTL, but I switch the behavior for win/mac
 };
 
 // Last home-row key on BASE: Ctrl on hold; on tap " unshifted and ' shifted, the reverse
@@ -101,7 +79,6 @@ enum custom_keycodes {
 
 enum layers {
   BASE,
-  MAC,
   SYM_NUM,
   MOVEMENT,
   MOUSE,
@@ -116,24 +93,6 @@ enum tap_dance_codes {
 };
 #define G_DRAG TD(TD_G_DRAG)
 
-void set_os_mac(void) {
-  layer_move(MAC);  // Switch to Mac layer
-  is_mac = true;
-}
-
-void set_os_win(void) {
-  layer_move(BASE);  // Switch to Windows layer
-  is_mac = false;
-}
-
-void toggle_os_layer(void) {
-  if (is_mac) {
-    set_os_win();
-  } else {
-    set_os_mac();
-  }
-}
-
 // Feature Caps Words, see https://docs.qmk.fm/#/feature_caps_word
 bool caps_word_press_user(uint16_t keycode) {
   // #ifdef CONSOLE_ENABLE
@@ -141,10 +100,7 @@ bool caps_word_press_user(uint16_t keycode) {
   // #endif
   switch (keycode) {
   // Keycodes that continue Caps Word, with shift applied.
-  case KC_A ... KC_Z:
-  case US_UDIA:   // ü from us international keyboard layout
-  case US_ODIA:   // ö from us international keyboard layout
-  case US_ADIA:   // ä from us international keyboard layout
+  case KC_A ... KC_Z:  // also ä/ö/ü/ß: Option+letter, and a held right Option doesn't stop Caps Word
   case KC_MINS:   // -_
   case G_DRAG:  // "g": a tap dance keycode reaches this hook unwrapped -- QMK only
                   // resolves mod-taps and layer-taps to their tap keycode, not TD()
@@ -221,17 +177,10 @@ tap_dance_action_t tap_dance_actions[] = {
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   [BASE] = LAYOUT_voyager(
         KC_ESCAPE, KC_Q    , KC_W    , KC_E    , KC_R    , KC_T   ,                                                     KC_Z, KC_U    , KC_I    , KC_O    , KC_P   , KC_DEL ,
-        LEADER_KEY, WIN_HR_A,WIN_HR_S, WIN_HR_D, WIN_HR_F, G_DRAG ,                                                     KC_H, WIN_HR_J, WIN_HR_K, WIN_HR_L, HR_QUOT, CU_HASH,   // HR for HOME_ROW_MOD
+        LEADER_KEY, HR_A   , HR_S    , HR_D    , HR_F    , G_DRAG ,                                                     KC_H, HR_J    , HR_K    , HR_L    , HR_QUOT, CU_HASH,   // HR for HOME_ROW_MOD
         CW_TOGG  , KC_Y    , KC_X    , KC_C    , KC_V    , KC_B   ,                                                     KC_N, KC_M    , CU_COMMA, CU_DOT  , KC_MINS, CU_PLUS,
-        XXXXXXX, XXXXXXX, XXXXXXX , CU_SLASH, XXXXXXX, XXXXXXX,                                                     XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_F5  ,
-                       MT(MOD_LCTL, KC_ENTER), LT(SYM_NUM, KC_TAB),                                                     LT(MOVEMENT, KC_BSPC)  , KC_SPACE
-  ),
-  [MAC] = LAYOUT_voyager( // GUI acts as COMMAND in macOs, CTRL as control
-        _______, _______, _______, _______, _______, _______,                                                     _______, _______, _______, _______    , _______, _______,
-        _______, MAC_HR_A, MAC_HR_S, MAC_HR_D, MAC_HR_F    , _______,                                                     _______, MAC_HR_J, MAC_HR_K, MAC_HR_L    , _______, _______,  // HR for HOME_ROW_MOD
-        _______, _______, _______, _______, _______, _______,                                                     _______, _______, _______, _______, _______, _______,
-        _______, _______, _______, _______, S(G(KC_F18)), _______,                                                     _______, _______, _______, S(G(KC_F11)), _______, G(KC_R),
-                                    MT(MOD_LGUI, KC_ENTER) , _______,                                                     _______, _______
+        XXXXXXX, XXXXXXX, XXXXXXX , CU_SLASH, S(G(KC_F18)), XXXXXXX,                                                XXXXXXX, XXXXXXX, XXXXXXX, S(G(KC_F11)), XXXXXXX, G(KC_R),
+                       MT(MOD_LGUI, KC_ENTER), LT(SYM_NUM, KC_TAB),                                                     LT(MOVEMENT, KC_BSPC)  , KC_SPACE
   ),
   [SYM_NUM] = LAYOUT_voyager(
         KC_ESCAPE, CU_DEG, CU_SECT, KC_PERC, KC_DLR , CU_CIRC,                                                          XXXXXXX, KC_7   , KC_8   , KC_9   , KC_EQL , KC_DEL,
@@ -241,22 +190,22 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                               _______, _______,                                                          _______, KC_0
   ),
   [MOVEMENT] = LAYOUT_voyager(
-        _______, CU_PGUP  , CU_HOME , KC_UP  , CU_END      , XXXXXXX,                                                   OS_TOGGLE, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, TO(GAMING),
-        _______, CU_PGDOWN, KC_LEFT , KC_DOWN, KC_RIGHT    , XXXXXXX,                                                   XXXXXXX  , KC_LSFT, CU_LCMD, KC_LALT, CU_LCTL, XXXXXXX ,
+        _______, CU_PGUP  , CU_HOME , KC_UP  , CU_END      , XXXXXXX,                                                   XXXXXXX  , XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, TO(GAMING),
+        _______, CU_PGDOWN, KC_LEFT , KC_DOWN, KC_RIGHT    , XXXXXXX,                                                   XXXXXXX  , KC_LSFT, KC_LGUI, KC_LALT, KC_LCTL, XXXXXXX ,
         _______, XXXXXXX, KC_COMMA, XXXXXXX, KC_SEMICOLON, XXXXXXX,                                                   XXXXXXX  , XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX ,
         _______, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX   , XXXXXXX,                                                   XXXXXXX  , XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, _______ ,
                                                  _______ , _______,                                                   _______ , _______
   ),
   [MOUSE] = LAYOUT_voyager(
         NAVIGATOR_DEC_CPI, NAVIGATOR_INC_CPI, XXXXXXX, XXXXXXX, XXXXXXX , QK_LLCK     ,                            XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
-        XXXXXXX, CU_LCTL          , KC_LALT, CU_LCMD   , KC_LSFT   , KC_MS_BTN2  ,                            KC_MS_BTN3, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+        XXXXXXX, KC_LCTL          , KC_LALT, KC_LGUI   , KC_LSFT   , KC_MS_BTN2  ,                            KC_MS_BTN3, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_MS_BTN2, XXXXXXX,                            XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                            XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
                                                                    KC_MS_BTN1, DRAG_SCROLL ,                            XXXXXXX, XXXXXXX
   ),
   [FUNCTION] = LAYOUT_voyager(
         _______, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, QK_LLCK,                                                          XXXXXXX, KC_F1 , KC_F2 , KC_F3 , XXXXXXX, XXXXXXX,
-        _______, CU_LCTL, KC_LALT, CU_LCMD, KC_LSFT, XXXXXXX,                                                          XXXXXXX, KC_F4 , KC_F5 , KC_F6 , XXXXXXX, XXXXXXX,
+        _______, KC_LCTL, KC_LALT, KC_LGUI, KC_LSFT, XXXXXXX,                                                          XXXXXXX, KC_F4 , KC_F5 , KC_F6 , XXXXXXX, XXXXXXX,
         _______, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                                                          XXXXXXX, KC_F7 , KC_F8 , KC_F9 , XXXXXXX, XXXXXXX,
         TO(BASE), XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                                                          XXXXXXX, KC_F10, KC_F11, KC_F12, XXXXXXX, XXXXXXX,
                                              _______, _______,                                                          _______, _______
@@ -297,7 +246,7 @@ bool is_mouse_record_kb(uint16_t keycode, keyrecord_t* record) {
 * LED 1 and 2 are on the left half, 3 and 4 on the right. 1 and 3 are red, 2 and 4 green.
 ************************************************************************************************************************/
 #ifdef STATUS_LED_1
-// LED 1 indicates when any layer above the MAC layer is active.
+// LED 1 indicates when any layer above BASE is active.
 void set_layer_indicator_led(bool active) {
   STATUS_LED_1(active);
 }
@@ -363,45 +312,6 @@ uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
   }
 }
 
-uint32_t detect_os_callback(uint32_t trigger_time, void *cb_arg) {
-  #ifdef CONSOLE_ENABLE
-    uprint("CALLED detect_os_callback()\n");
-  #endif
-  switch (detected_host_os()) {
-    case OS_MACOS:
-      #ifdef CONSOLE_ENABLE
-        uprint("DETECTED MAC-OS\n");
-      #endif
-      set_os_mac();
-      break;
-    case OS_IOS:
-      #ifdef CONSOLE_ENABLE
-        uprint("DETECTED iOS\n");
-      #endif
-      set_os_mac();
-      break;
-    case OS_WINDOWS:
-      #ifdef CONSOLE_ENABLE
-        uprint("DETECTED WINDOWS\n");
-      #endif
-      set_os_win();
-      break;
-    case OS_LINUX:
-      #ifdef CONSOLE_ENABLE
-        uprint("DETECTED LINUX\n");
-      #endif
-      set_os_win();
-      break;
-    case OS_UNSURE:
-      #ifdef CONSOLE_ENABLE
-        uprint("unsure about os\n");
-      #endif
-      set_os_mac();
-      break;
-  }
-  return 0;
-}
-
 /************************************************************************************************************************
  *    MOD-TAPS WITH A NON-BASIC TAP                                                                                     *
  * MT() can only tap a basic keycode. Keys whose tap needs shift (or more) carry a stand-in basic keycode and get their *
@@ -461,12 +371,11 @@ void keyboard_post_init_user(void) {
   rgb_matrix_mode_noeeprom(RGB_MATRIX_CYCLE_LEFT_RIGHT);
 
   defer_exec(5000, change_led_effect_heatmap_callback, NULL);
-  defer_exec(500, detect_os_callback, NULL);
 }
 
 layer_state_t layer_state_set_user(layer_state_t state) {
   uint8_t new_layer = get_highest_layer(state);
-  set_layer_indicator_led(new_layer > MAC); // control status LED, on for layers higher than the MAC layer
+  set_layer_indicator_led(new_layer > BASE); // control status LED, on for layers above BASE
 
   if (current_layer != new_layer) {
     if (new_layer != FUNCTION) {
@@ -494,7 +403,7 @@ layer_state_t layer_state_set_user(layer_state_t state) {
         rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
         rgb_matrix_sethsv_noeeprom(HSV_RED);
         break;
-      case BASE: case MAC:
+      case BASE:
         #ifdef CONSOLE_ENABLE
           print("layer: BASE\n");
         #endif
@@ -532,12 +441,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
   uint8_t mod_state = get_mods();
 
   switch (keycode) {
-    case OS_TOGGLE:
-      if (record->event.pressed) {
-          toggle_os_layer();
-      }
-      return false;  // Skip default processing
-
     case QK_MODS ... QK_MODS_MAX:
       // Mouse keys with modifiers work inconsistently across operating systems, this makes sure that modifiers are always
       // applied to the mouse key that was pressed.
@@ -593,15 +496,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
     return false;
 #endif  // POINTING_DEVICE_ENABLE
 
-    case CU_HOME:
-      return win_or_mac(KC_HOME, G(KC_LEFT), is_mac, !REMOVE_MODS, record); // do not remove mods
-    case CU_END:
-      return win_or_mac(KC_END, G(KC_RIGHT), is_mac, !REMOVE_MODS, record); // do not remove mods
-    case CU_DEG:
-      return win_or_mac(RALT(LSFT(KC_SEMICOLON)), S(A(KC_8)), is_mac, REMOVE_MODS, record);
-    case CU_SECT:
-      return win_or_mac(RALT(LSFT(KC_S)), KC_GRAVE, is_mac, REMOVE_MODS, record);
-
     case KC_ESCAPE:
       // Esc cancels Caps Word and Caps Lock. Caps Word already ends on it
       // (caps_word_press_user's default); Caps Lock is host state, so switch it off
@@ -630,22 +524,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       }
       return false;
 
-    case CU_TILD:
-      if (record->event.pressed) {
-        del_mods(mod_state);
-        if (is_mac) {
-          tap_code16(S(KC_NONUS_BACKSLASH)); // This is a macOs special- I want the tilde ~ here, normally on SHIFT(KC_GRAVE). But macOs uses it for ±
-          set_mods(mod_state);
-          return false;
-        } else {
-          tap_code16(KC_TILD);
-          tap_code16(KC_SPACE);
-          set_mods(mod_state);
-          return true;
-        }
-      }
-      return true;
-
     case KC_DEL:
       // Shift + Option + Del = screenshot. Del is a right-hand key, so hold the left-hand
       // Option (S) and Shift (F): same-hand J or L would settle as taps (CHORDAL_HOLD).
@@ -658,12 +536,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
         return false;
       }
       return true;
-
-    case CU_PGUP:
-      return win_or_mac(KC_PGUP, G(KC_UP), is_mac, !REMOVE_MODS, record); // do not remove mods
-
-    case CU_PGDOWN:
-      return win_or_mac(KC_PGDN, G(KC_DOWN), is_mac, !REMOVE_MODS, record); // do not remove mods
 
     case CU_SLASH: // Slash and backslash
       if (record->event.pressed) {
@@ -705,11 +577,7 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       if (record->event.pressed) {
         if (mod_state & MOD_MASK_SHIFT) {
           del_mods(mod_state);
-          if (is_mac) {
-            tap_code16(KC_NONUS_BACKSLASH); // This is a macOs special- I want the backtick ` here, normally KC_GRAVE. But macOs uses KC_GRAVE for §
-          } else {
-            tap_code16(KC_GRAVE); // backtick `
-          }
+          tap_code16(KC_NONUS_BACKSLASH); // backtick `: macOS swaps it with § (KC_GRAVE) on the Voyager
           set_mods(mod_state);
         } else {
           tap_code16(KC_HASH);
@@ -728,28 +596,6 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
         }
       }
       return true;
-
-    case CU_CIRC:
-      if (record->event.pressed) {
-        tap_code16(KC_CIRCUMFLEX);
-      }
-      return true;
-
-    case CU_LCTL:
-      if (record->event.pressed) {
-        register_code16(is_mac ? KC_LCTL : KC_LGUI);
-      } else {
-        unregister_code16(is_mac ? KC_LCTL : KC_LGUI);
-      }
-      return false;
-
-    case CU_LCMD:
-      if (record->event.pressed) {
-        register_code16(is_mac ? KC_LGUI : KC_LCTL);
-      } else {
-        unregister_code16(is_mac ? KC_LGUI : KC_LCTL);
-      }
-      return false;
 
   }
   return true;
@@ -859,11 +705,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
   // Handle custom keycodes
   return handle_custom_keycodes(keycode, record);
-}
-
-// gets called all the time with every matrix scan
-void matrix_scan_user(void) {
-  STATUS_LED_2(!is_mac); // switch os-layer status led on/off. Mac=off, Win=on
 }
 
 #ifdef POINTING_DEVICE_ENABLE

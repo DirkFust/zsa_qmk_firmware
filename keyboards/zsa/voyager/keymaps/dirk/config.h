@@ -28,10 +28,6 @@
 // (process_caps_word.c swallows them), so Shift+Arrow selection is unavailable in the mode.
 #define CAPS_WORD_INVERT_ON_SHIFT
 
-// OS detection (https://docs.qmk.fm/features/os_detection)
-#define OS_DETECTION_KEYBOARD_RESET
-#define OS_DETECTION_DEBOUNCE 250
-
 /*
  * Edit the layout under https://configure.zsa.io/voyager/layouts, so that it looks like what you want, then compile and download.
  * The name of the downloaded file is something like "zsa_voyager_dirk_al9ov_BBnJA.bin". Alternativly, it can be seen here: https://configure.zsa.io/my_layout/view/al9ov
@@ -55,7 +51,7 @@
 #define NAVIGATOR_SCROLL_DIVIDER 50
 
 #define POINTING_DEVICE_AUTO_MOUSE_ENABLE
-#define AUTO_MOUSE_DEFAULT_LAYER 5 // Count layers from 0
+#define AUTO_MOUSE_DEFAULT_LAYER 3 // MOUSE in keymap.c's enum layers (counted from 0); keep in sync
 #define AUTO_MOUSE_THRESHOLD 10
 #define AUTO_MOUSE_ONESHOT  // activate mouse on trackball movement, disable only on (any) keypress, after AUTO_MOUSE_TIME
 #define AUTO_MOUSE_TIME 100 // milliseconds
