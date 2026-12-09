@@ -34,7 +34,13 @@ Input-source ID, e.g. for scripts selecting it via `TISSelectInputSource`: `clou
 
 ## Update
 
-Same as installing: copy the new bundle over the old one, then log out and back in.
+Copy the new bundle over the old one, then **clear macOS's keyboard-layout cache** before logging out and back in. Otherwise macOS keeps using the cached old version of the layout even after a fresh login:
+
+```sh
+find "$(getconf DARWIN_USER_CACHE_DIR)" -name 'com.apple.IntlDataCache*' -delete
+```
+
+If the old mappings still show up after that, remove ABC Dirk from the input sources, log out, log in and add it again.
 
 ## Also needed on a new Mac for the Voyager firmware
 
