@@ -87,7 +87,10 @@ A mod-tap variant where the *modifier* differs between Mac and Win, while the ta
 - `HR_QUOT` uses a custom tap handler because it sends `"` unshifted and `'` shifted (reversed from US standard) — plus a trailing space to escape the US-International dead-key behavior.
 - `TG_UML` activates the UMLAUT layer **on press** and deactivates it on the **next non-TG_UML key release** (held-layer semantics via custom handler, not standard `MO`/`LT`).
 - `OSL(FUNCTION)` is triggered by a combo of the two thumb-keys (`LT(MOVEMENT, KC_BSPC)` + `LT(SYM_NUM, KC_TAB)`), declared in `key_combos[]`. Stays active through chained modifier presses for shortcuts like `Ctrl+Shift+F5`.
-- LED 1 = "above MAC layer active". LED 2 = "Windows mode" (off = Mac). LED 3 = Caps Word active. LED 4 unused.
+- **Shift + `CW_TOGG` = real Caps Lock** (plain tap stays Caps Word). Intercepted in `handle_custom_keycodes`, which works because `process_record_user` runs before QMK's `process_caps_word`. Use right shift (J) — F + `CW_TOGG` is same-hand, so `CHORDAL_HOLD` makes F a tap. While Caps Word is on, `CAPS_WORD_INVERT_ON_SHIFT` swallows the shift, so the combo then just ends Caps Word.
+- **Esc cancels Caps Word, Caps Lock and the UMLAUT layer.** Only Caps Lock needs code (`KC_ESCAPE` case, reads `host_keyboard_led_state()`); the other two end on Esc through their generic paths. With Caps Lock on, Esc is swallowed (only Caps Lock ends, plus an explicit `caps_word_off()`); otherwise Esc is sent as usual. macOS must have Caps Lock enabled for the Voyager under Modifier Keys — it was set to "No Action".
+- **⌃ ⌥ ⌘ ⇧ glyphs** (`CU_SYM_*`) sit on the UMLAUT layer at Y X C V, one row under the Mac home-row mods. macOS only: they send `HYPR(F16…F19)` (`MAC_SYMBOL_*_HOTKEY`), and BetterTouchTool turns each into the typed glyph — QMK Unicode would need the "Unicode Hex Input" source, which replaces US-International. On Windows they do nothing.
+- LED 1 = "above MAC layer active". LED 2 = "Windows mode" (off = Mac). LED 3 = Caps Word active. LED 4 = Caps Lock on (`led_update_user`).
 
 ## Conventions
 

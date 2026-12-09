@@ -22,6 +22,14 @@
 #define TAB_LEFT LCTL(LSFT(KC_TAB))
 #define TAB_RIGHT LCTL(KC_TAB)
 
+// Hotkeys the CU_SYM_* keys send on macOS. BetterTouchTool maps each one to typing
+// the matching glyph -- QMK's own Unicode input would need the "Unicode Hex Input"
+// source, which replaces US-International. Not used on Windows.
+#define MAC_SYMBOL_CTRL_HOTKEY  HYPR(KC_F16)  // ⌃
+#define MAC_SYMBOL_OPT_HOTKEY   HYPR(KC_F17)  // ⌥
+#define MAC_SYMBOL_CMD_HOTKEY   HYPR(KC_F18)  // ⌘
+#define MAC_SYMBOL_SHIFT_HOTKEY HYPR(KC_F19)  // ⇧
+
 // Define mod-tap for homerow-mods. There is a set of definitions for WIN and one for MAC
 // Both are missing the rightmost key, it is defined with HR_QUOT because it needs to do more than MT() provides
 // WIN homerow-mods
@@ -74,6 +82,10 @@ enum custom_keycodes {
   CU_EURO,      // €
   CU_DEG,       // °
   CU_SECT,      // §
+  CU_SYM_CTRL,  // ⌃ glyph (mac only)
+  CU_SYM_OPT,   // ⌥ glyph (mac only)
+  CU_SYM_CMD,   // ⌘ glyph (mac only)
+  CU_SYM_SHIFT, // ⇧ glyph (mac only)
 
   // DRAG_SCROLL, TOGGLE_SCROLL, NAVIGATOR_INC_CPI/DEC_CPI/TURBO/AIM are now
   // provided as keycodes by the zsa/defaults community module. Declaring them
@@ -237,9 +249,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   [UMLAUT] = LAYOUT_voyager(
         _______, KC_AT, _______, CU_EURO, _______, _______,                                                               _______, CU_UE, _______, CU_OE, _______, CU_PSCR,
         _______, CU_AE, US_SS, _______, _______, _______,                                                               _______, _______, _______, KC_AT, _______, _______,
+        _______, CU_SYM_CTRL, CU_SYM_OPT, CU_SYM_CMD, CU_SYM_SHIFT, _______,                                               _______, _______, _______, _______, _______, _______,
         _______, _______, _______, _______, _______, _______,                                                               _______, _______, _______, _______, _______, _______,
-        _______, _______, _______, _______, _______, _______,                                                               _______, _______, _______, _______, _______, _______,
-                                        _______, _______,                                                               _______, _______
+                                        _______, _______,                                                              _______, _______
   ),
   [SYM_NUM] = LAYOUT_voyager(
         KC_ESCAPE, CU_DEG, CU_SECT, KC_PERC, KC_DLR , CU_CIRC,                                                          XXXXXXX, KC_7   , KC_8   , KC_9   , KC_EQL , KC_DEL,
@@ -317,6 +329,14 @@ void caps_word_set_user(bool active) {
   STATUS_LED_3(active);
 }
 #endif  // STATUS_LED_3
+
+#ifdef STATUS_LED_4
+// LED 4 indicates when Caps Lock is on (host state).
+bool led_update_user(led_t led_state) {
+  STATUS_LED_4(led_state.caps_lock);
+  return true;
+}
+#endif  // STATUS_LED_4
 
 /************************************************************************************************************************
  *    COMBOS                                                                                                            *
@@ -598,6 +618,42 @@ static bool handle_custom_keycodes(uint16_t keycode, keyrecord_t *record) {
       return win_or_mac(RALT(LSFT(KC_SEMICOLON)), S(A(KC_8)), is_mac, REMOVE_MODS, record);
     case CU_SECT:
       return win_or_mac(RALT(LSFT(KC_S)), KC_GRAVE, is_mac, REMOVE_MODS, record);
+    case CU_SYM_CTRL:
+      return win_or_mac(KC_NO, MAC_SYMBOL_CTRL_HOTKEY, is_mac, REMOVE_MODS, record);
+    case CU_SYM_OPT:
+      return win_or_mac(KC_NO, MAC_SYMBOL_OPT_HOTKEY, is_mac, REMOVE_MODS, record);
+    case CU_SYM_CMD:
+      return win_or_mac(KC_NO, MAC_SYMBOL_CMD_HOTKEY, is_mac, REMOVE_MODS, record);
+    case CU_SYM_SHIFT:
+      return win_or_mac(KC_NO, MAC_SYMBOL_SHIFT_HOTKEY, is_mac, REMOVE_MODS, record);
+
+    case KC_ESCAPE:
+      // Esc cancels every "special input" state. Caps Word and the UMLAUT layer already
+      // end on it (caps_word_press_user's default, handle_umlaut_layer); Caps Lock is
+      // host state, so switch it off explicitly -- and then swallow the Esc, so leaving
+      // Caps Lock doesn't also close a dialog or leave an editor mode.
+      if (record->event.pressed && host_keyboard_led_state().caps_lock) {
+        del_mods(mod_state);
+        tap_code(KC_CAPS);
+        set_mods(mod_state);
+        caps_word_off();  // process_caps_word never sees the swallowed Esc
+        return false;
+      }
+      return true;
+
+    case CW_TOGG:
+      // Shift + Caps Word = real Caps Lock. Reachable here because process_record_user
+      // runs before QMK's own Caps Word handling. Use right shift (J): F is on the same
+      // hand, so CHORDAL_HOLD settles F + this key as a tap.
+      if (!(mod_state & MOD_MASK_SHIFT)) {
+        return true;
+      }
+      if (record->event.pressed) {
+        del_mods(mod_state);
+        tap_code(KC_CAPS);  // tap_code holds KC_CAPS for TAP_HOLD_CAPS_DELAY, not a 0ms tap
+        set_mods(mod_state);
+      }
+      return false;
 
     case CU_TILD:
       if (record->event.pressed) {
