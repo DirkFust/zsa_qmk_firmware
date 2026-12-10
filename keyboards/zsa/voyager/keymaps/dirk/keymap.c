@@ -185,7 +185,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   [SYM_NUM] = LAYOUT_voyager(
         KC_ESCAPE, CU_DEG, CU_SECT, KC_PERC, KC_DLR , CU_CIRC,                                                          XXXXXXX, KC_7   , KC_8   , KC_9   , KC_EQL , KC_DEL,
         CU_TILD  , HR_EQL, HR_EXLM, HR_QUES, HR_LPRN, KC_RPRN,                                                          KC_PPLS, HR_4   , HR_5   , HR_6   , HR_PAST, XXXXXXX,
-        XXXXXXX  , XXXXXXX, KC_AMPR, KC_PIPE, KC_LCBR, KC_RCBR,                                                          KC_PMNS, KC_1   , KC_2   , KC_3   , KC_PSLS, XXXXXXX,
+        XXXXXXX  , KC_AT  , KC_AMPR, KC_PIPE, KC_LCBR, KC_RCBR,                                                          KC_PMNS, KC_1   , KC_2   , KC_3   , KC_PSLS, XXXXXXX,
         XXXXXXX  , XXXXXXX, KC_LABK, KC_RABK, KC_LBRC, KC_RBRC,                                                          XXXXXXX, KC_DOT , KC_COLN, KC_COMM, XXXXXXX, XXXXXXX,
                                               _______, _______,                                                          _______, KC_0
   ),
