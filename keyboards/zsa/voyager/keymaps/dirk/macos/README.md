@@ -7,6 +7,7 @@ Apple's **ABC** (US) layout plus:
 | ⌥A / ⌥O / ⌥U / ⌥S | ä / ö / ü / ß |
 | ⇧⌥A / ⇧⌥O / ⇧⌥U / ⇧⌥S (or with Caps Lock) | Ä / Ö / Ü / ẞ |
 | ⇧⌥Y / ⇧⌥X / ⇧⌥C / ⇧⌥V | ⌃ / ⌥ / ⌘ / ⇧ |
+| ⌥E (also with ⇧ or Caps Lock) | € (replaces ABC's acute dead key) |
 
 Everything else is plain ABC: no dead keys on `" ' ^ ~ \``. The Voyager firmware in this repo (`keymaps/dirk`) assumes this layout is the active input source.
 

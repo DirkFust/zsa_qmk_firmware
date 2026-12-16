@@ -391,7 +391,7 @@
             <key code="11" output="∫"/>
             <key code="12" output="œ"/>
             <key code="13" output="∑"/>
-            <key code="14" action="a0"/>
+            <key code="14" output="€"/>
             <key code="15" output="®"/>
             <key code="16" output="¥"/>
             <key code="17" output="†"/>
@@ -500,7 +500,7 @@
             <key code="11" output="ı"/>
             <key code="12" output="Œ"/>
             <key code="13" output="„"/>
-            <key code="14" output="´"/>
+            <key code="14" output="€"/>
             <key code="15" output="‰"/>
             <key code="16" output="⌃"/>
             <key code="17" output="ˇ"/>
@@ -609,7 +609,7 @@
             <key code="11" output="ı"/>
             <key code="12" output="Œ"/>
             <key code="13" output="∑"/>
-            <key code="14" output="´"/>
+            <key code="14" output="€"/>
             <key code="15" output="®"/>
             <key code="16" output="Á"/>
             <key code="17" output="†"/>
